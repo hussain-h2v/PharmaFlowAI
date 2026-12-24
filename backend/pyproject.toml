@@ -1,0 +1,27 @@
+[project]
+name = "pharmaflow"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+  "fastapi",
+  "uvicorn[standard]",
+  "psycopg[binary,pool]",
+  "pydantic-settings",
+  "pyjwt",
+  "argon2-cffi",
+  "httpx",
+  "python-multipart",
+  "tzdata",
+]
+
+[dependency-groups]
+worker = ["langgraph", "langchain-openai"]
+dev = ["pytest"]
+
+[tool.uv]
+package = false
+default-groups = ["worker", "dev"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
