@@ -17,6 +17,14 @@ Text = Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)]
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
 
 
+def explain(error: dict) -> str:
+    """One pydantic error in words a user can act on."""
+    if error["type"] == "string_pattern_mismatch":
+        return ("Enter a full email address." if "@" in error["ctx"]["pattern"]
+                else "Use letters, digits and . _ / - only, with no spaces, up to 40 characters.")
+    return error["msg"]
+
+
 class ProductIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     sku: Code

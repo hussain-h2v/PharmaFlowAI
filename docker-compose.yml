@@ -1,0 +1,62 @@
+# Local and demo use. For the pilot, use a managed PostgreSQL and a secret store.
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: pharmaflow_owner
+      POSTGRES_PASSWORD: ${OWNER_PASSWORD:?copy .env.example to .env and fill it in}
+      POSTGRES_DB: pharmaflow
+    volumes: [db:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "pharmaflow_owner", "-d", "pharmaflow"]
+      interval: 3s
+      retries: 20
+
+  # Runs once with the owner role, then exits. The API never gets this role.
+  migrate:
+    build: ./backend
+    command: ["python", "-m", "app.cli", "migrate"]
+    environment: &api-env
+      DATABASE_URL: postgresql://pharmaflow_app:${APP_PASSWORD:?}@db/pharmaflow
+      OWNER_DATABASE_URL: postgresql://pharmaflow_owner:${OWNER_PASSWORD}@db/pharmaflow
+      SESSION_SECRET: ${SESSION_SECRET:?}
+      AGENT_TOKEN_SECRET: ${AGENT_TOKEN_SECRET:?}
+      WORKER_SECRET: ${WORKER_SECRET:?}
+    depends_on:
+      db: { condition: service_healthy }
+
+  api:
+    build: ./backend
+    environment:
+      <<: *api-env
+      OWNER_DATABASE_URL: ""
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    restart: unless-stopped
+
+  # No database credentials here, on purpose.
+  worker:
+    build: ./backend
+    command: ["python", "-m", "agents.worker"]
+    environment:
+      API_URL: http://api:8000
+      WORKER_SECRET: ${WORKER_SECRET}
+      LLM_PROVIDER: ${LLM_PROVIDER:-none}
+      AZURE_OPENAI_ENDPOINT: ${AZURE_OPENAI_ENDPOINT:-}
+      AZURE_OPENAI_API_KEY: ${AZURE_OPENAI_API_KEY:-}
+      AZURE_OPENAI_DEPLOYMENT: ${AZURE_OPENAI_DEPLOYMENT:-}
+      AZURE_OPENAI_API_VERSION: ${AZURE_OPENAI_API_VERSION:-}
+    depends_on: [api]
+    restart: unless-stopped
+
+  web:
+    build: ./frontend
+    environment:
+      API_URL: http://api:8000
+    ports: ["127.0.0.1:3000:3000"]
+    depends_on: [api]
+    restart: unless-stopped
+
+volumes:
+  db:

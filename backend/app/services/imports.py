@@ -117,7 +117,7 @@ def _model(model, values: dict):
         return model(**values)
     except ValidationError as exc:
         first = exc.errors()[0]
-        raise RowError(str(first["loc"][0]) if first["loc"] else "row", first["msg"]) from None
+        raise RowError(str(first["loc"][0]) if first["loc"] else "row", masters.explain(first)) from None
 
 
 def _required(record: dict, entity: str) -> None:

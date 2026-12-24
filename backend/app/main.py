@@ -13,6 +13,7 @@ from .db import pool, system_tx
 from .errors import AppError
 from .jsonutil import ok
 from .routers import account, agents, orders, records
+from .services.masters import explain
 
 log = logging.getLogger("pharmaflow.api")
 
@@ -62,7 +63,7 @@ async def app_error(_: Request, exc: AppError):
 
 @app.exception_handler(RequestValidationError)
 async def invalid(_: Request, exc: RequestValidationError):
-    problems = [{"field": ".".join(str(p) for p in e["loc"][1:]), "reason": e["msg"]} for e in exc.errors()]
+    problems = [{"field": ".".join(str(p) for p in e["loc"][1:]), "reason": explain(e)} for e in exc.errors()]
     first = problems[0]
     return _error(422, "invalid_request", f"{first['field'] or 'Request'}: {first['reason']}", {"problems": problems})
 
